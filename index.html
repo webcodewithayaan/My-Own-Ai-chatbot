@@ -1,0 +1,1120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CoreOS Terminal - Premium Enterprise Suite</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+    <style>
+        :root {
+            --bg-base: #09090b;
+            --bg-surface: #121214;
+            --bg-panel: #18181b;
+            --accent-brand: #dc2626; /* Premium Crimson Red Theme */
+            --accent-glow: rgba(220, 38, 38, 0.15);
+            --accent-gold: #f59e0b;
+            --border-primary: #27272a;
+            --border-glow: #3f3f46;
+            --text-primary: #fafafa;
+            --text-secondary: #a1a1aa;
+            --text-muted: #71717a;
+            --bubble-user: #27272a;
+            --bubble-ai: #1c1c1f;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Roboto, -apple-system, BlinkMacSystemFont, sans-serif;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        body {
+            background-color: var(--bg-base);
+            color: var(--text-primary);
+            overflow: hidden;
+            height: 100vh;
+            width: 100vw;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* --- AUTHENTICATION INTERFACE LAYER --- */
+        .auth-viewport-wrapper {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-color: var(--bg-base);
+            z-index: 9999;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: opacity 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .auth-container-card {
+            background-color: var(--bg-surface);
+            border: 1px solid var(--border-primary);
+            padding: 48px;
+            border-radius: 16px;
+            width: 100%;
+            max-width: 440px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
+            position: relative;
+        }
+
+        .auth-container-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 3px;
+            background: linear-gradient(90deg, var(--accent-brand), var(--accent-gold));
+            border-radius: 16px 16px 0 0;
+        }
+
+        .auth-brand-meta h1 {
+            font-size: 1.75rem;
+            font-weight: 700;
+            letter-spacing: -0.025em;
+            margin-bottom: 6px;
+        }
+
+        .auth-brand-meta p {
+            color: var(--text-secondary);
+            font-size: 0.875rem;
+            margin-bottom: 32px;
+        }
+
+        .field-block {
+            margin-bottom: 20px;
+        }
+
+        .field-block label {
+            display: block;
+            font-size: 0.813rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+        }
+
+        .field-block input {
+            width: 100%;
+            padding: 12px 16px;
+            background-color: var(--bg-base);
+            border: 1px solid var(--border-primary);
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-size: 0.938rem;
+            outline: none;
+            transition: all 0.2s ease;
+        }
+
+        .field-block input:focus {
+            border-color: var(--accent-brand);
+            box-shadow: 0 0 0 3px var(--accent-glow);
+        }
+
+        .action-submit-btn {
+            width: 100%;
+            padding: 14px;
+            background-color: var(--accent-brand);
+            color: #ffffff;
+            border: none;
+            border-radius: 8px;
+            font-size: 0.938rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.2s ease;
+            margin-top: 8px;
+        }
+
+        .action-submit-btn:hover {
+            opacity: 0.95;
+        }
+
+        .auth-loading-state {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 24px 0;
+            gap: 16px;
+        }
+
+        .loading-spinner-element {
+            width: 44px;
+            height: 44px;
+            border: 3.5px solid rgba(255, 255, 255, 0.05);
+            border-top-color: var(--accent-brand);
+            border-radius: 50%;
+            animation: rotational-spin 0.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+        }
+
+        @keyframes rotational-spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* --- APPLICATION PLATFORM SYSTEM LAYOUT --- */
+        .workspace-grid-system {
+            display: none; 
+            width: 100vw;
+            height: 100vh;
+            grid-template-columns: 300px 1fr;
+            opacity: 0;
+            transition: opacity 0.4s ease;
+            position: relative;
+        }
+
+        /* CONTROL SIDEBAR DESIGN PANEL */
+        .control-sidebar-panel {
+            background-color: var(--bg-surface);
+            border-right: 1px solid var(--border-primary);
+            display: flex;
+            flex-direction: column;
+            padding: 24px;
+            height: 100vh;
+            z-index: 100;
+            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .sidebar-brand-node {
+            font-size: 1.15rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            margin-bottom: 36px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .sidebar-brand-node .icon-box {
+            width: 32px;
+            height: 32px;
+            background-color: var(--accent-glow);
+            border: 1px solid var(--accent-brand);
+            border-radius: 8px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: var(--accent-brand);
+            font-size: 0.9rem;
+        }
+
+        .session-account-card {
+            background-color: var(--bg-panel);
+            border: 1px solid var(--border-primary);
+            padding: 16px;
+            border-radius: 12px;
+            margin-bottom: 24px;
+        }
+
+        .profile-container-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .dynamic-avatar-frame {
+            width: 44px;
+            height: 44px;
+            background: linear-gradient(135deg, var(--accent-brand), var(--accent-gold));
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: 700;
+            color: #09090b;
+            font-size: 1.1rem;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+        }
+
+        .meta-identity-stack .username-text {
+            font-weight: 600;
+            font-size: 0.938rem;
+            color: var(--text-primary);
+        }
+
+        .meta-identity-stack .status-ticker {
+            font-size: 0.75rem;
+            color: #10b981;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-top: 2px;
+        }
+
+        /* UTILITY COMMAND STACK SECTION */
+        .system-navigation-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-bottom: auto;
+        }
+
+        .nav-command-button {
+            width: 100%;
+            padding: 12px 16px;
+            background-color: transparent;
+            border: 1px solid transparent;
+            border-radius: 8px;
+            color: var(--text-secondary);
+            text-align: left;
+            font-size: 0.875rem;
+            font-weight: 500;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            transition: all 0.2s ease;
+        }
+
+        .nav-command-button:hover {
+            background-color: var(--bg-panel);
+            color: var(--text-primary);
+            border-color: var(--border-primary);
+        }
+
+        .nav-command-button.danger-trigger {
+            color: #ef4444;
+        }
+
+        .nav-command-button.danger-trigger:hover {
+            background-color: rgba(239, 68, 68, 0.08);
+            border-color: rgba(239, 68, 68, 0.2);
+        }
+
+        .sidebar-footer-info {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            text-align: center;
+            border-top: 1px solid var(--border-primary);
+            padding-top: 16px;
+            letter-spacing: 0.02em;
+        }
+
+        /* SYSTEM CORE MAIN ENGINE VIEWPORT */
+        .mainframe-viewport {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            background-color: var(--bg-base);
+            position: relative;
+            overflow-x: hidden;
+            width: 100%;
+        }
+
+        .viewport-header-hub {
+            padding: 20px 40px;
+            background-color: var(--bg-surface);
+            border-bottom: 1px solid var(--border-primary);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: relative;
+            z-index: 50;
+        }
+
+        .viewport-header-hub h2 {
+            font-size: 1.125rem;
+            font-weight: 600;
+        }
+
+        .viewport-header-hub p {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            margin-top: 2px;
+        }
+
+        /* Mobile Toggle Hamburger Button Styling */
+        .mobile-menu-toggle-btn {
+            display: none;
+            background: transparent;
+            border: none;
+            cursor: pointer;
+            flex-direction: column;
+            gap: 6px;
+            width: 30px;
+            height: 24px;
+            justify-content: center;
+            z-index: 110;
+        }
+
+        .mobile-menu-toggle-btn span {
+            display: block;
+            width: 100%;
+            height: 2.5px;
+            background-color: var(--text-primary);
+            border-radius: 2px;
+            transition: all 0.25s ease;
+        }
+
+        /* Hamburger Animation Transforms When Active */
+        .mobile-menu-toggle-btn.menu-is-open span:nth-child(1) {
+            transform: translateY(8.5px) rotate(45deg);
+        }
+        .mobile-menu-toggle-btn.menu-is-open span:nth-child(2) {
+            opacity: 0;
+        }
+        .mobile-menu-toggle-btn.menu-is-open span:nth-child(3) {
+            transform: translateY(-8.5px) rotate(-45deg);
+        }
+
+        /* DATA ENGINE STREAM CONSOLE */
+        .console-stream-area {
+            flex: 1;
+            padding: 40px;
+            overflow-y: auto;
+            overflow-x: hidden;
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+            scroll-behavior: smooth;
+        }
+
+        .console-stream-area::-webkit-scrollbar {
+            width: 8px;
+        }
+        .console-stream-area::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .console-stream-area::-webkit-scrollbar-thumb {
+            background: var(--border-primary);
+            border-radius: 4px;
+        }
+        .console-stream-area::-webkit-scrollbar-thumb:hover {
+            background: var(--border-glow);
+        }
+
+        .terminal-stream-row {
+            display: flex;
+            width: 100%;
+            animation: bubble-entrance 0.25s cubic-bezier(0, 0, 0.2, 1) forwards;
+        }
+
+        @keyframes bubble-entrance {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .terminal-stream-row.identity-client { justify-content: flex-end; }
+        .terminal-stream-row.identity-ai { justify-content: flex-start; }
+
+        .data-packet-bubble {
+            max-width: 75%;
+            padding: 16px 20px;
+            border-radius: 12px;
+            line-height: 1.6;
+            font-size: 0.95rem;
+            word-wrap: break-word;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+
+        .identity-client .data-packet-bubble {
+            background-color: var(--bubble-user);
+            color: var(--text-primary);
+            border-bottom-right-radius: 2px;
+            border: 1px solid rgba(255, 255, 255, 0.03);
+        }
+
+        .identity-ai .data-packet-bubble {
+            background-color: var(--bubble-ai);
+            color: var(--text-primary);
+            border-bottom-left-radius: 2px;
+            border: 1px solid var(--border-primary);
+        }
+
+        /* Codeblock styling injection */
+        .engine-code-container {
+            background-color: #09090b;
+            border: 1px solid var(--border-primary);
+            border-radius: 8px;
+            padding: 14px;
+            margin: 12px 0;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 0.875rem;
+            overflow-x: auto;
+            color: #e4e4e7;
+        }
+
+        /* Image Generation Component Styles */
+        .generated-media-node {
+            margin-top: 12px;
+            border: 1px solid var(--border-primary);
+            border-radius: 8px;
+            overflow: hidden;
+            background-color: #000;
+            max-width: 100%;
+            width: 450px;
+        }
+        .generated-media-node img {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+        .generated-media-node .meta-label {
+            padding: 10px;
+            background-color: var(--bg-panel);
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            border-top: 1px solid var(--border-primary);
+        }
+
+        /* WORKSPACE FOOTER PROCESSING PANEL */
+        .input-dock-frame {
+            padding: 24px 40px 40px 40px;
+            background: linear-gradient(180deg, transparent 0%, var(--bg-base) 40%);
+            flex-shrink: 0;
+        }
+
+        .interactive-dock-bar {
+            background-color: var(--bg-surface);
+            border: 1px solid var(--border-primary);
+            border-radius: 14px;
+            display: flex;
+            padding: 10px 14px;
+            align-items: center;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3);
+            transition: border-color 0.2s ease;
+            gap: 10px;
+            width: 100%;
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        .interactive-dock-bar:focus-within {
+            border-color: var(--border-glow);
+        }
+
+        /* Gallery Attachment Plus Button Style */
+        .gallery-attach-btn {
+            background-color: var(--bg-panel);
+            border: 1px solid var(--border-primary);
+            color: var(--text-secondary);
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+            font-size: 1.25rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: all 0.2s ease;
+            flex-shrink: 0;
+        }
+
+        .gallery-attach-btn:hover {
+            background-color: var(--border-primary);
+            color: var(--text-primary);
+            border-color: var(--border-glow);
+        }
+
+        .interactive-dock-bar input {
+            flex: 1;
+            background: transparent;
+            border: none;
+            outline: none;
+            color: #ffffff;
+            padding: 8px 12px;
+            font-size: 0.975rem;
+            width: 100%;
+        }
+
+        /* PREMIUM LOADING ELEMENT STYLES */
+        .execute-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #1f1f1f;
+            color: #ffffff;
+            border: none;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            cursor: pointer;
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+            flex-shrink: 0;
+        }
+
+        .execute-btn:hover {
+            background: #333333;
+        }
+
+        /* Jawab sochte waqt button ke andar ka premium square box element */
+        .loading-box-element {
+            width: 14px;
+            height: 14px;
+            border: 2.5px solid #ffffff;
+            border-radius: 4px;
+            background-color: #ffffff;
+            animation: pulseBoxState 1.5s infinite ease-in-out;
+        }
+
+        @keyframes pulseBoxState {
+            0% { opacity: 0.6; transform: scale(0.95); }
+            50% { opacity: 1; transform: scale(1.05); }
+            100% { opacity: 0.6; transform: scale(0.95); }
+        }
+
+        .execute-btn:disabled {
+            cursor: not-allowed;
+            background: #e3e3e3;
+        }
+
+        .execute-btn:disabled .loading-box-element {
+            border-color: #1f1f1f;
+            background-color: #1f1f1f;
+        }
+
+        /* Overlay Shield background when drawer menu is opened on mobile */
+        .sidebar-overlay-shield {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            background-color: rgba(0,0,0,0.6);
+            backdrop-filter: blur(4px);
+            z-index: 90;
+        }
+
+        /* --- RESPONSIVE SYSTEM MEDIA BREAKPOINTS --- */
+        @media (max-width: 960px) {
+            .workspace-grid-system {
+                grid-template-columns: 1fr;
+            }
+            .control-sidebar-panel {
+                position: fixed;
+                right: 0;
+                top: 0;
+                transform: translateX(100%);
+                width: 280px;
+                box-shadow: -10px 0 30px rgba(0,0,0,0.5);
+            }
+            .control-sidebar-panel.sidebar-is-open {
+                transform: translateX(0);
+            }
+            .mobile-menu-toggle-btn {
+                display: flex;
+            }
+            .viewport-header-hub {
+                padding: 15px 20px;
+            }
+            .console-stream-area {
+                padding: 20px;
+            }
+            .input-dock-frame {
+                padding: 15px 20px 20px 20px;
+            }
+            .data-packet-bubble {
+                max-width: 88%;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="sidebar-overlay-shield" id="mobileSidebarOverlay" onclick="toggleMobileSystemNavbarMenu(false)"></div>
+
+    <div class="auth-viewport-wrapper" id="authViewport">
+        <div class="auth-container-card" id="authCard">
+            <div class="auth-brand-meta" id="authContentBlock">
+                <h1>Core Engine Gateway</h1>
+                <p>Initialize workspace terminal verification protocol</p>
+                
+                <div class="field-block">
+                    <label>Terminal Operator Identity</label>
+                    <input type="text" id="authUsernameInput" placeholder="e.g., Ayaan" autocomplete="off">
+                </div>
+                <div class="field-block">
+                    <label>Security Keyphrase</label>
+                    <input type="password" id="authPasswordInput" placeholder="••••••••">
+                </div>
+                <button class="action-submit-btn" onclick="executeAuthenticationSequence()">Synchronize Terminal</button>
+            </div>
+
+            <div class="auth-loading-state" id="authLoader">
+                <div class="loading-spinner-element"></div>
+                <p style="color: var(--accent-brand); font-weight: 600; font-size: 0.875rem; letter-spacing: 0.05em;">ALLOCATING CONSOLE LOGIC...</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="workspace-grid-system" id="systemWorkspaceMain">
+        <aside class="control-sidebar-panel" id="mainSidebarControlNode">
+            <div class="sidebar-brand-node">
+                <div class="icon-box">Ω</div>
+                <span>CoreOS Terminal</span>
+            </div>
+            
+            <div class="session-account-card">
+                <div class="profile-container-row">
+                    <div class="dynamic-avatar-frame" id="avatarFallbackChar">U</div>
+                    <div class="meta-identity-stack">
+                        <div class="username-text" id="dashboardSessionName">Unresolved Operator</div>
+                        <div class="status-ticker"><span>●</span> System Node Verified</div>
+                    </div>
+                </div>
+            </div>   
+            
+            <div class="system-navigation-group">
+                <button class="nav-command-button" onclick="initializeDiagnosticDataDemo()">
+                    <span>📊</span> Diagnostic Matrix Graph
+                </button>
+                <button class="nav-command-button danger-trigger" onclick="purgeConsoleHistoryStream()">
+                    <span>🗑️</span> Clear Diagnostics Data
+                </button>
+                <button class="nav-command-button" onclick="forceSystemResetTerminal()">
+                    <span>🔄</span> Reset Module Session
+                </button>
+            </div>
+
+            <div class="sidebar-footer-info">
+                Runtime Status: Optimal [2026]
+            </div>
+        </aside>
+
+        <main class="mainframe-viewport">
+            <div class="viewport-header-hub">
+                <div>
+                    <h2>Diagnostic Analytics Console</h2>
+                    <p id="systemLiveStatusCounter">Listening to telemetry vectors...</p>
+                </div>
+                
+                <button class="mobile-menu-toggle-btn" id="mobileMenuButtonNode" onclick="toggleMobileSystemNavbarMenu()" title="Toggle Navigation Settings">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </button>
+            </div>
+
+            <div class="console-stream-area" id="terminalConsoleStream"></div>
+
+            <div class="input-dock-frame">
+                <div class="interactive-dock-bar">
+                    <input type="file" id="galleryFileInput" accept="image/*" style="display: none;" onchange="handleGalleryFileUpload(event)">
+                    <button class="gallery-attach-btn" onclick="triggerGalleryPicker()" title="Upload pic from gallery">+</button>
+                    <input type="text" id="terminalInteractiveInput" placeholder="Type image name, 'generate text', or attach a pic..." autocomplete="off">
+                    
+                    <button class="execute-btn" id="executeButton" onclick="commitTerminalInteractionEvent()">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M5 12H19M19 12L12 5M19 12L12 19" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+   // 🧠 NEW LIVE API GATEWAY (100% FRONTEND & FREE)
+async function fetchAITextResponse(queryRawString) {
+    try {
+        const response = await fetch('https://text.pollinations.ai/', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                messages: [
+                    { 
+                        role: 'system', 
+                        content: 'You are a highly advanced AI business strategist, cattle livestock expert, and web developer assistant. Do NOT summarize. Provide extremely detailed, exhaustive, and long-form answers with clean HTML tables, comprehensive frameworks, and professional formatting. Always answer fully based on user prompts.' 
+                    },
+                    { role: 'user', content: queryRawString }
+                ],
+                model: 'openai'
+            })
+        });
+
+        if (!response.ok) throw new Error('Network error on live stream');
+        
+        const aiTextOutput = await response.text();
+        return aiTextOutput;
+
+    } catch (error) {
+        console.error('Text Engine Exception:', error);
+        return "⚠️ Processing Matrix Throttled. Please try entering the query again.";
+    }
+}
+
+// EXTENSIVE COMPREHENSIVE LOCAL DIAGNOSTIC KNOWLEDGE MATRIX
+const LocalTelemetryDatabase = [
+    {
+        patterns: [/^\bwhat is ai\b$/i, /^\bmachine learning\b$/i, /^\bdeep learning\b$/i],
+        answer: "**Artificial Intelligence (AI):** Systems capable of executing high-level problem-solving vectors.\n**Machine Learning (ML)** updates predictive weights directly from data structures without static code manipulation.\n**Deep Learning (DL)** utilizes multi-layered neural computational networks inspired by human brain architecture."
+    },
+    {
+        patterns: [/^\bhtml\b$/i, /^\bcss\b$/i, /^\bjavascript\b$/i, /^\bwhat is frontend\b$/i],
+        answer: "**HTML (HyperText Markup Language):** Structural layout node allocation standard.\n**CSS (Cascading Style Sheets):** Manages layout visual variables and responsive presentation metrics.\n**JavaScript (ECMAScript):** Dynamic event execution runtime architecture processing frontend interactivity loops."
+    },
+    {
+        patterns: [/pet.*name/i, /name.*pet/i, /dog.*name/i, /cat.*name/i, /cow.*name/i],
+        answer: "🐾 **Premium Curated Mascot/Pet Identities:**\n\n| Classification | Vibe Profile | Nomenclature Label |\n| :--- | :--- | :--- |\n| **Premium / Regal** | Dominant, High-Value | *Sultan, Czar, Caesar, Rex* |\n| **Sleek Dynamic** | Fast, Tech-Driven | *Bolt, Shadow, Nitro, Phantom* |\n| **Aesthetic / Warm** | Gentle, Clean Layout | *Milo, Hazel, Simba, Luna* |\n| **Legacy Corporate** | Premium Breed Assets | *Majestic, Rustam, Legacy, Duke* |"
+    },
+    {
+        patterns: [/human.*name/i, /baby.*name/i, /unique.*name/i],
+        answer: "👤 **Modern Structural Human Identity Matrices:**\n\n• **Ayaan** — Meaning: God's Gift, Blessing. Vibe: Classic, Elegant, Modern Minimalist.\n• **Zayn** — Meaning: Beauty, Grace. Vibe: High-Impact, Contemporary.\n• **Rayyan** — Meaning: Gate of Paradise. Vibe: Smooth, Highly Fluid Flow.\n• **Zara** — Meaning: Radiance, Princess. Vibe: High-Branding Structural Adaptability.\n• **Arya** — Meaning: Noble. Vibe: Strategic, Bold, Resilient."
+    },
+    {
+        patterns: [/youtube.*hashtag/i, /viral.*tag/i, /instagram.*hashtag/i, /tiktok/i, /short.*viral/i],
+        answer: "🚀 **High-Velocity Social Media Visibility Arrays (2026 Optimization Protocols):**\n\n### 📱 YouTube Shorts & TikTok Core Tags\n`#TrendingShorts`, `#TechMatrix`, `#CodingCulture`, `#MinimalistBranding`, `#DeveloperLife`, `#ViralAlgorithm`\n\n### 📸 Instagram Reels Strategy Stack\n`#PremiumAesthetics`, `#ContentStrategy`, `#FrontEndDesign`, `#DigitalLegacy`, `#GrowthHacking`\n\n> **Algorithmic Hook Rule:** Retain retention thresholds by placing structural text variables over user frames within the absolute initial $2.5\\text{ seconds}$ bounds."
+    },
+    {
+        patterns: [/^\bbusiness idea\b$/i, /^\bfuture business\b$/i, /^\bstartup\b$/i, /^\be-commerce\b$/i],
+        answer: "💡 **High-Yield Tech & Operational Business Matrices (2026-2030 Evolution):**\n\n1. **AI Automated Asset Rearing Frameworks:** Custom pipeline configuration automations specialized for tracking specific premium real-world physical high-value asset scaling.\n2. **Micro-SaaS Automated Front-Ends:** Modular boilerplate designs built on clean Bootstrap nodes sold specifically to targeted commercial enterprise operators.\n3. **Decentralized Brand Creation Agencies:** Setting up premium dark-mode styled branding frameworks (Minimalist Red/Gold) for micro-influencers scaling their platforms."
+    },
+    {
+        patterns: [/code.*prompt/i, /generate.*html/i, /responsive.*layout/i, /css.*template/i],
+        answer: "💻 **Clean production architecture template snippet (Responsive Minimalist Flex Node):**\n<pre class='engine-code-container'>&lt;div class=\"flex-container\" style=\"display:flex; flex-wrap:wrap; gap:16px; justify-content:center; padding:20px;\"&gt;\n  &lt;div class=\"card\" style=\"flex: 1 1 300px; background:#18181b; border:1px solid #27272a; padding:24px; border-radius:12px;\"&gt;\n    &lt;h3 style=\"color:#ef4444;\"&gt;Asset Module&lt;/h3&gt;\n    &lt;p style=\"color:#a1a1aa;\"&gt;Responsive architecture built directly inside operational bounds.&lt;/p&gt;\n  &lt;/div&gt;\n&lt;/div&gt;</pre>"
+    },
+    {
+        // ✅ Strict validation so it doesn't trigger inside long questions
+        patterns: [/^\btime\b$/i, /^\bdate\b$/i, /^\btoday\b$/i],
+        isDynamic: true,
+        answer: () => {
+            const internalClock = new Date();
+            return `System Clock Diagnostics: **${internalClock.toDateString()}** | Cycle Interval Marker: **${internalClock.toLocaleTimeString()}**.`
+        }
+    },
+    {
+        // ✅ FIXED GREETING INTERCEPTION: Strictly matches only individual words like "hi", "hello"
+        patterns: [/^\bhello\b$/i, /^\bhi\b$/i, /^\bhey\b$/i, /^\bassalam\b$/i],
+        answer: "System Interface Initialized. Operator Link Stable. Awaiting data parameters or code requests."
+    }
+];
+
+// LOGISTICS STATE VARIABLES
+let activeOperatorIdentity = "Guest Operator";
+let memoryAllocationArray = [];
+
+// --- MOBILE NAVIGATION MENU DRAWER CONTROLLER ---
+function toggleMobileSystemNavbarMenu(explicitState) {
+    const sidebarElement = document.getElementById('mainSidebarControlNode');
+    const hamburgerButton = document.getElementById('mobileMenuButtonNode');
+    const overlayShield = document.getElementById('mobileSidebarOverlay');
+
+    const shouldOpen = explicitState !== undefined ? explicitState : !sidebarElement.classList.contains('sidebar-is-open');
+
+    if (shouldOpen) {
+        sidebarElement.classList.add('sidebar-is-open');
+        hamburgerButton.classList.add('menu-is-open');
+        overlayShield.style.display = 'block';
+    } else {
+        sidebarElement.classList.remove('sidebar-is-open');
+        hamburgerButton.classList.remove('menu-is-open');
+        overlayShield.style.display = 'none';
+    }
+}
+
+// --- PLATFORM SECURITY AUTHENTICATION LAYER ENGINE ---
+function executeAuthenticationSequence() {
+    const rawUserToken = document.getElementById('authUsernameInput').value.trim();
+    
+    if(!rawUserToken) {
+        alert("Security Violation: Access requires verified operational token identity.");
+        return;
+    }
+
+    document.getElementById('authContentBlock').style.display = 'none';
+    document.getElementById('authLoader').style.display = 'flex';
+
+    setTimeout(() => {
+        activeOperatorIdentity = rawUserToken;
+        
+        document.getElementById('dashboardSessionName').innerText = activeOperatorIdentity;
+        document.getElementById('avatarFallbackChar').innerText = activeOperatorIdentity.charAt(0).toUpperCase();
+
+        const authMaskElement = document.getElementById('authViewport');
+        authMaskElement.style.opacity = '0';
+        
+        setTimeout(() => {
+            authMaskElement.style.display = 'none';
+            const mainAppWorkspaceFrame = document.getElementById('systemWorkspaceMain');
+            mainAppWorkspaceFrame.style.display = 'grid';
+            setTimeout(() => {
+                mainAppWorkspaceFrame.style.opacity = '1';
+                initializeLocalStorageSessionState();
+            }, 50);
+        }, 400);
+    }, 1400);
+}
+
+// --- LOCAL STORAGE & CONSOLE HISTORY CONTROLLER ---
+function initializeLocalStorageSessionState() {
+    const preservedPackets = localStorage.getItem(`core_session_cache_${activeOperatorIdentity}`);
+    const consoleBufferNode = document.getElementById('terminalConsoleStream');
+    
+    if (preservedPackets) {
+        memoryAllocationArray = JSON.parse(preservedPackets);
+        consoleBufferNode.innerHTML = '';
+        memoryAllocationArray.forEach(packet => {
+            renderUIPacketBubble(packet.text, packet.role);
+        });
+        updateUIStatusMetrics(`Restored ${memoryAllocationArray.length} operational logs from cache storage.`);
+    } else {
+        const systemWelcomeString = `System operational, Operator **${activeOperatorIdentity}**. All data vector arrays for Coding layouts, YouTube viral matrices, Identity generators, and Future Business assets are calibrated. Query execution line active.`;
+        renderUIPacketBubble(systemWelcomeString, 'ai');
+        memoryAllocationArray.push({role: 'ai', text: systemWelcomeString});
+        saveCurrentSessionToLocalStorage();
+    }
+}
+
+function saveCurrentSessionToLocalStorage() {
+    localStorage.setItem(`core_session_cache_${activeOperatorIdentity}`, JSON.stringify(memoryAllocationArray));
+}
+
+// --- CORE PROCESSOR & STRATEGIC QUERY MATCHING ROUTINE ---
+async function commitTerminalInteractionEvent() {
+    const inputField = document.getElementById('terminalInteractiveInput');
+    const executeBtn = document.getElementById('executeButton'); 
+    const queryRawString = inputField.value.trim();
+    
+    if (!queryRawString) return;
+
+    const originalButtonContent = executeBtn ? executeBtn.innerHTML : "Execute";
+
+    if (executeBtn) {
+        executeBtn.innerHTML = `<div class="loading-box-element"></div>`;
+        executeBtn.disabled = true; 
+    }
+
+    renderUIPacketBubble(queryRawString, 'client');
+    memoryAllocationArray.push({role: 'client', text: queryRawString});
+    saveCurrentSessionToLocalStorage();
+    inputField.value = '';
+
+    updateUIStatusMetrics("Executing system evaluation vector matching...");
+
+    const resetExecutionButton = () => {
+        if (executeBtn) {
+            executeBtn.innerHTML = originalButtonContent;
+            executeBtn.disabled = false;
+        }
+    };
+
+    // 🌟 1. IMAGE PROTOCOL DYNAMIC ROUTING (ULTRA-PREMIUM AI ART ENGINE)
+    if (/image|photo|picture|tasveer|pic|show|create|draw|banao/i.test(queryRawString)) {
+        setTimeout(() => {
+            let refinedKeyword = queryRawString
+                .replace(/generate|image|show|me|photo|picture|create|draw|banao|tasveer|pic/gi, "")
+                .replace(/\b(ki|ka|for|of|a|an|in|with)\b/gi, "")
+                .replace(/\s+/g, " ")
+                .trim()
+                .toLowerCase();
+            
+            if(!refinedKeyword) refinedKeyword = "futuristic cyber tech";
+
+            const premiumAiPrompt = encodeURIComponent(`${refinedKeyword}, highly detailed, cinematic lighting, vibrant colors, 4k resolution, premium minimalist trend`);
+            const dynamicSeed = Math.floor(Math.random() * 999999);
+            const secureAssetUrl = `https://image.pollinations.ai/p/${premiumAiPrompt}?width=800&height=600&seed=${dynamicSeed}&enhance=true`;
+
+            const imageResponseHTML = `🎨 **Live Media Generation Protocol:**\n\nHere is your dynamically tracked high-resolution visual asset for **"${refinedKeyword}"**:\n\n<div class='generated-media-node' style='margin: 15px 0; border-radius: 8px; overflow: hidden; box-shadow: 0 4px 15px rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1);'><img src='${secureAssetUrl}' alt='${refinedKeyword}' style='width: 100%; height: auto; display: block; background: #1a1a1a;' onerror="this.src='https://picsum.photos/800/600';"><div class='meta-label' style='background: #111; color: #ffbc00; padding: 8px 12px; font-size: 0.85rem; font-family: monospace; border-top: 1px solid rgba(255,255,255,0.05);'>Engine Output Vector: AI Generated Premium Asset [Seed: ${dynamicSeed}]</div></div>`;
+            
+            renderUIPacketBubble(imageResponseHTML, 'ai');
+            memoryAllocationArray.push({role: 'ai', text: imageResponseHTML});
+            saveCurrentSessionToLocalStorage();
+            updateUIStatusMetrics(`AI Art Engine optimized for: ${refinedKeyword}`);
+            
+            resetExecutionButton(); 
+        }, 400);
+        return; 
+    }
+
+    // 🌟 2. SCAN LOCAL DATABASE WITH EXACT MATCH BOUNDARIES
+    let processingMatchFound = null;
+    for (let dataNode of LocalTelemetryDatabase) {
+        let executionTest = dataNode.patterns.some(rx => rx.test(queryRawString));
+        if (executionTest) {
+            processingMatchFound = dataNode;
+            break;
+        }
+    }
+
+    if (processingMatchFound) {
+        setTimeout(() => {
+            const executionResponseOutput = processingMatchFound.isDynamic ? processingMatchFound.answer() : processingMatchFound.answer;
+            renderUIPacketBubble(executionResponseOutput, 'ai');
+            memoryAllocationArray.push({role: 'ai', text: executionResponseOutput});
+            saveCurrentSessionToLocalStorage();
+            updateUIStatusMetrics("Local matrix output returned successfully.");
+            
+            resetExecutionButton(); 
+        }, 200);
+        return;
+    }
+
+    // 🌟 3. CLOUD LIVE FREE AI TUNNEL 
+    updateUIStatusMetrics("Local cache miss. Querying live cloud network endpoints...");
+    try {
+        const parsedExtractedCloudText = await fetchAITextResponse(queryRawString);
+        
+        renderUIPacketBubble(parsedExtractedCloudText, 'ai');
+        memoryAllocationArray.push({role: 'ai', text: parsedExtractedCloudText});
+        saveCurrentSessionToLocalStorage();
+        updateUIStatusMetrics("Live engine network transaction complete.");
+    } catch (netErr) {
+        console.error(netErr);
+        const errorString = `❌ **AI Engine Connection Error:** ${netErr.message}\n\n*Solution:* Please check your internet connection or try again.`;
+        renderUIPacketBubble(errorString, 'ai');
+        updateUIStatusMetrics("Network pipeline error caught.");
+    } finally {
+        resetExecutionButton(); 
+    }
+}
+
+// --- INTERFACE UTILITY UI RENDERING CONFLICT RESOLUTION ---
+function renderUIPacketBubble(textStream, structuralRole) {
+    const consoleBufferNode = document.getElementById('terminalConsoleStream');
+    
+    const elementRowWrapper = document.createElement('div');
+    elementRowWrapper.classList.add('terminal-stream-row', `identity-${structuralRole}`);
+
+    const innerDataPacketBubble = document.createElement('div');
+    innerDataPacketBubble.classList.add('data-packet-bubble');
+    
+    let sanitizedHTMLContent = textStream
+        .replace(/\n/g, '<br>')
+        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+        .replace(/\*(.*?)\*/g, '<em>$1</em>');
+
+    if (sanitizedHTMLContent.includes('|')) {
+        sanitizedHTMLContent = parseMarkdownTablesToUIElements(sanitizedHTMLContent);
+    }
+
+    innerDataPacketBubble.innerHTML = sanitizedHTMLContent;
+    elementRowWrapper.appendChild(innerDataPacketBubble);
+    consoleBufferNode.appendChild(elementRowWrapper);
+    
+    consoleBufferNode.scrollTo({
+        top: consoleBufferNode.scrollHeight,
+        behavior: 'smooth'
+    });
+}
+
+function parseMarkdownTablesToUIElements(rawTableString) {
+    const stringLinesArray = rawTableString.split('<br>');
+    let htmlTableBuilder = '<table style="width:100%; border-collapse:collapse; margin:12px 0; font-size:0.9rem; border:1px solid var(--border-primary);">';
+    let trackingInTableScope = false;
+
+    stringLinesArray.forEach(line => {
+        if (line.trim().startsWith('|')) {
+            if (!trackingInTableScope) {
+                trackingInTableScope = true;
+            }
+            const columnsDataCells = line.split('|').map(c => c.trim()).filter(c => c !== '');
+            
+            if (columnsDataCells[0] && columnsDataCells[0].includes('---')) return;
+
+            htmlTableBuilder += '<tr style="border-bottom:1px solid var(--border-primary);">';
+            columnsDataCells.forEach(cell => {
+                htmlTableBuilder += `<td style="padding:10px; border-right:1px solid var(--border-primary); color:var(--text-primary);">${cell}</td>`;
+            });
+            htmlTableBuilder += '</tr>';
+        } else {
+            if (trackingInTableScope) {
+                htmlTableBuilder += '</table>';
+                trackingInTableScope = false;
+            }
+            htmlTableBuilder += line + '<br>';
+        }
+    });
+
+    if (trackingInTableScope) htmlTableBuilder += '</table>';
+    return htmlTableBuilder;
+}
+
+function updateUIStatusMetrics(statusMessageText) {
+    document.getElementById('systemLiveStatusCounter').innerText = statusMessageText;
+}
+
+// --- INTERACTIVE ANALYTICS VISUALIZER (D3 DATA MATRIX) ---
+function initializeDiagnosticDataDemo() {
+    updateUIStatusMetrics("Injecting interactive visualization matrix charts...");
+    const targetContainerStream = document.getElementById('terminalConsoleStream');
+    
+    const visualizationRowNode = document.createElement('div');
+    visualizationRowNode.classList.add('terminal-stream-row', 'identity-ai');
+    
+    const chartDataBubble = document.createElement('div');
+    chartDataBubble.classList.add('data-packet-bubble');
+    chartDataBubble.style.width = '100%';
+    chartDataBubble.style.maxWidth = '500px';
+    chartDataBubble.innerHTML = '<p style="font-weight:600; margin-bottom:12px;">📈 Real-time Analytics Engine Activity Matrix:</p><div id="d3TargetRenderSvg"></div>';
+    
+    visualizationRowNode.appendChild(chartDataBubble);
+    targetContainerStream.appendChild(visualizationRowNode);
+    
+    const dummyTelemetryDataset = [30, 80, 45, 95, 60, 120, 85];
+    const svgWidthBounds = 400, svgHeightBounds = 100;
+    
+    const svgCanvasNode = d3.select("#d3TargetRenderSvg")
+        .append("svg")
+        .attr("width", "100%")
+        .attr("height", svgHeightBounds)
+        .attr("viewBox", `0 0 ${svgWidthBounds} ${svgHeightBounds}`);
+
+    svgCanvasNode.selectAll("rect")
+        .data(dummyTelemetryDataset)
+        .enter()
+        .append("rect")
+        .attr("x", (d, i) => i * 55)
+        .attr("y", (d) => svgHeightBounds - d / 1.5)
+        .attr("width", 45)
+        .attr("height", (d) => d / 1.5)
+        .attr("fill", "var(--accent-brand)")
+        .attr("rx", 4)
+        .style("opacity", 0.8)
+        .on("mouseover", function() { d3.select(this).style("opacity", 1); })
+        .on("mouseout", function() { d3.select(this).style("opacity", 0.8); });
+
+    targetContainerStream.scrollTo({ top: targetContainerStream.scrollHeight, behavior: 'smooth' });
+    updateUIStatusMetrics("D3 analytical display render pipeline mounted.");
+    toggleMobileSystemNavbarMenu(false);
+}
+
+function purgeConsoleHistoryStream() {
+    if(confirm("Confirm destructive protocol: Purge all local transaction cache memory history logs?")) {
+        memoryAllocationArray = [];
+        localStorage.removeItem(`core_session_cache_${activeOperatorIdentity}`);
+        document.getElementById('terminalConsoleStream').innerHTML = '';
+        const clearLogString = "System log stream cleared by operator directive.";
+        renderUIPacketBubble(clearLogString, 'ai');
+        memoryAllocationArray.push({role: 'ai', text: clearLogString});
+        saveCurrentSessionToLocalStorage();
+        toggleMobileSystemNavbarMenu(false);
+    }
+}
+
+function forceSystemResetTerminal() {
+    if(confirm("Reload system runtime environment matrices?")) {
+        window.location.reload();
+    }
+}
+
+function triggerGalleryPicker() {
+    document.getElementById('galleryFileInput').click();
+}
+
+function handleGalleryFileUpload(event) {
+    const uploadedFile = event.target.files[0];
+    if (!uploadedFile) return;
+    const baseFileReader = new FileReader();
+    baseFileReader.onload = function(e) {
+        const imgDataUrl = e.target.result;
+        const userUploadedMediaHTML = `📎 **Uploaded Asset File:**<br><br><div class='generated-media-node'><img src='${imgDataUrl}'></div>`;
+        renderUIPacketBubble(userUploadedMediaHTML, 'client');
+        memoryAllocationArray.push({role: 'client', text: userUploadedMediaHTML});
+        saveCurrentSessionToLocalStorage();
+    };
+    baseFileReader.readAsDataURL(uploadedFile);
+}
+
+// --- KEYBOARD ACTION EVENTS ROUTING LINK ---
+document.getElementById('authPasswordInput').addEventListener('keypress', function(e) {
+    if (e.key === 'Enter') executeAuthenticationSequence();
+});
+document.getElementById('terminalInteractiveInput').addEventListener('keypress', function(e) {
+    if (e.key === 'Enter') commitTerminalInteractionEvent();
+});
+    </script>
+</body>
+</html>
